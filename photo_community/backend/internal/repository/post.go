@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 
+	domainabac "photo-community-backend/internal/domain/abac"
 	domainpost "photo-community-backend/internal/domain/post"
 )
 
@@ -41,6 +42,28 @@ func (r *PostRepository) Create(ctx context.Context, input domainpost.CreateInpu
 func (r *PostRepository) FindByID(ctx context.Context, id int64) (*domainpost.PostResource, error) {
 	row := r.db.QueryRowContext(ctx, selectPost+" WHERE id = ?", id)
 	return scanPost(row)
+}
+
+func (r *PostRepository) GetABACResourceByID(ctx context.Context, postID int64) (domainabac.Resource, error) {
+	resource := domainabac.Resource{}
+	err := r.db.QueryRowContext(ctx, `
+		SELECT id, user_id, status, req_points, req_group_id, geo_limit_code
+		FROM posts_resource WHERE id = ?
+	`, postID).Scan(
+		&resource.ResourceID,
+		&resource.OwnerID,
+		&resource.Status,
+		&resource.ReqPoints,
+		&resource.ReqGroupID,
+		&resource.GeoLimitCode,
+	)
+	if errors.Is(err, sql.ErrNoRows) {
+		return domainabac.Resource{}, ErrPostNotFound
+	}
+	if err != nil {
+		return domainabac.Resource{}, fmt.Errorf("query ABAC resource: %w", err)
+	}
+	return resource, nil
 }
 
 func (r *PostRepository) Update(ctx context.Context, post *domainpost.PostResource) error {

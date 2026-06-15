@@ -6,7 +6,9 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
+	domainabac "photo-community-backend/internal/domain/abac"
 	domainpost "photo-community-backend/internal/domain/post"
 	"photo-community-backend/internal/middleware"
 	"photo-community-backend/internal/response"
@@ -26,6 +28,11 @@ type PostUseCase interface {
 
 type PostHandler struct {
 	posts PostUseCase
+	abac  PostABACUseCase
+}
+
+type PostABACUseCase interface {
+	CheckPostViewPermission(ctx context.Context, userID, postID int64, meta service.RequestMeta) error
 }
 
 type createPostRequest struct {
@@ -48,8 +55,12 @@ type updatePostRequest struct {
 	GeoLimitCode *string `json:"geo_limit_code"`
 }
 
-func NewPostHandler(posts PostUseCase) *PostHandler {
-	return &PostHandler{posts: posts}
+func NewPostHandler(posts PostUseCase, abacServices ...PostABACUseCase) *PostHandler {
+	handler := &PostHandler{posts: posts}
+	if len(abacServices) > 0 {
+		handler.abac = abacServices[0]
+	}
+	return handler
 }
 
 func (h *PostHandler) Create(c *gin.Context) {
@@ -134,6 +145,18 @@ func (h *PostHandler) Get(c *gin.Context) {
 	userID, postID, ok := requestIDs(c)
 	if !ok {
 		return
+	}
+	if h.abac != nil {
+		err := h.abac.CheckPostViewPermission(c.Request.Context(), userID, postID, service.RequestMeta{
+			CurrentGeo: c.GetHeader("X-User-Geo"),
+			ReqIP:      c.ClientIP(),
+			ReqTime:    time.Now(),
+			DeviceID:   c.GetHeader("X-Device-ID"),
+		})
+		if err != nil {
+			postError(c, err)
+			return
+		}
 	}
 	post, err := h.posts.Get(c.Request.Context(), userID, postID)
 	if err != nil {
@@ -238,6 +261,18 @@ func postError(c *gin.Context, err error) {
 		response.Error(c, http.StatusNotFound, 40400, "post not found")
 	case errors.Is(err, service.ErrPostStateConflict):
 		response.Error(c, http.StatusConflict, 40900, "post state conflict")
+	case errors.Is(err, domainabac.ErrGeoBlocked):
+		response.Error(c, http.StatusForbidden, 40310, "位置受限访问")
+	case errors.Is(err, domainabac.ErrTimeLocked):
+		response.Error(c, http.StatusForbidden, 40311, "时段受限访问")
+	case errors.Is(err, domainabac.ErrInsufficientFunds):
+		response.Error(c, http.StatusPaymentRequired, 40210, "积分不足")
+	case errors.Is(err, domainabac.ErrGroupDenied):
+		response.Error(c, http.StatusForbidden, 40312, "圈子权限不足")
+	case errors.Is(err, domainabac.ErrDraftMode):
+		response.Error(c, http.StatusNotFound, 40400, "资源不存在或尚未公开发布")
+	case errors.Is(err, domainabac.ErrForbidden):
+		response.Error(c, http.StatusForbidden, 40300, "访问被拒绝")
 	default:
 		response.Error(c, http.StatusInternalServerError, 50000, "internal server error")
 	}

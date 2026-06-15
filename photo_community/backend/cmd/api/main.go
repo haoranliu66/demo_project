@@ -12,6 +12,7 @@ import (
 
 	"photo-community-backend/internal/cache"
 	"photo-community-backend/internal/config"
+	domainabac "photo-community-backend/internal/domain/abac"
 	"photo-community-backend/internal/handler"
 	"photo-community-backend/internal/repository"
 	"photo-community-backend/internal/server"
@@ -48,7 +49,13 @@ func main() {
 	authHandler := handler.NewAuthHandler(authService)
 	postRepository := repository.NewPostRepository(db)
 	postService := service.NewPostService(postRepository)
-	postHandler := handler.NewPostHandler(postService)
+	abacService := service.NewABACService(
+		domainabac.NewEngine(),
+		repository.NewUserAttributeRepository(db),
+		postRepository,
+		repository.NewResourceAllowlistRepository(db),
+	)
+	postHandler := handler.NewPostHandler(postService, abacService)
 
 	httpServer := &http.Server{
 		Addr: cfg.HTTPAddr,
