@@ -12,8 +12,11 @@ import (
 
 	"photo-community-backend/internal/cache"
 	"photo-community-backend/internal/config"
+	"photo-community-backend/internal/handler"
 	"photo-community-backend/internal/repository"
 	"photo-community-backend/internal/server"
+	"photo-community-backend/internal/service"
+	"photo-community-backend/migrations"
 )
 
 func main() {
@@ -27,6 +30,9 @@ func main() {
 		log.Fatalf("initialize mysql: %v", err)
 	}
 	defer db.Close()
+	if err := migrations.Up(db); err != nil {
+		log.Fatalf("run migrations: %v", err)
+	}
 
 	redisClient, err := cache.NewRedis(cfg.Redis)
 	if err != nil {
@@ -34,9 +40,16 @@ func main() {
 	}
 	defer redisClient.Close()
 
+	userRepository := repository.NewUserRepository(db)
+	authService, err := service.NewAuthService(userRepository, cfg.JWTSecret)
+	if err != nil {
+		log.Fatalf("initialize auth service: %v", err)
+	}
+	authHandler := handler.NewAuthHandler(authService)
+
 	httpServer := &http.Server{
 		Addr:              cfg.HTTPAddr,
-		Handler:           server.NewRouter(),
+		Handler:           server.NewRouter(server.WithAuth(authHandler, cfg.JWTSecret)),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 

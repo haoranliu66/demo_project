@@ -41,7 +41,7 @@ func Load() (*Config, error) {
 		return nil, fmt.Errorf("load .env: %w", err)
 	}
 
-	mysqlPort, err := envInt("MYSQL_PORT", 3306)
+	mysqlPort, err := envInt("MYSQL_PORT", 3307)
 	if err != nil {
 		return nil, err
 	}
@@ -54,7 +54,7 @@ func Load() (*Config, error) {
 		AppEnv:   env("APP_ENV", "dev"),
 		HTTPAddr: env("HTTP_ADDR", ":8080"),
 		MySQL: MySQLConfig{
-			Host:     env("MYSQL_HOST", "localhost:3307"),
+			Host:     env("MYSQL_HOST", "localhost"),
 			Port:     mysqlPort,
 			User:     env("MYSQL_USER", "photo"),
 			Password: os.Getenv("MYSQL_PASSWORD"),
