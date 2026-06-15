@@ -46,10 +46,16 @@ func main() {
 		log.Fatalf("initialize auth service: %v", err)
 	}
 	authHandler := handler.NewAuthHandler(authService)
+	postRepository := repository.NewPostRepository(db)
+	postService := service.NewPostService(postRepository)
+	postHandler := handler.NewPostHandler(postService)
 
 	httpServer := &http.Server{
-		Addr:              cfg.HTTPAddr,
-		Handler:           server.NewRouter(server.WithAuth(authHandler, cfg.JWTSecret)),
+		Addr: cfg.HTTPAddr,
+		Handler: server.NewRouter(
+			server.WithAuth(authHandler, cfg.JWTSecret),
+			server.WithPosts(postHandler, cfg.JWTSecret),
+		),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 

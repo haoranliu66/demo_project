@@ -10,6 +10,7 @@ import (
 
 type routerOptions struct {
 	authHandler *handler.AuthHandler
+	postHandler *handler.PostHandler
 	jwtSecret   string
 }
 
@@ -18,6 +19,13 @@ type Option func(*routerOptions)
 func WithAuth(authHandler *handler.AuthHandler, jwtSecret string) Option {
 	return func(options *routerOptions) {
 		options.authHandler = authHandler
+		options.jwtSecret = jwtSecret
+	}
+}
+
+func WithPosts(postHandler *handler.PostHandler, jwtSecret string) Option {
+	return func(options *routerOptions) {
+		options.postHandler = postHandler
 		options.jwtSecret = jwtSecret
 	}
 }
@@ -47,6 +55,20 @@ func NewRouter(options ...Option) *gin.Engine {
 
 		users := v1.Group("/users", middleware.JWTAuth(configured.jwtSecret))
 		users.GET("/me", configured.authHandler.Me)
+	}
+
+	if configured.postHandler != nil {
+		posts := v1.Group("/posts")
+		posts.GET("/public", configured.postHandler.ListPublic)
+
+		if configured.jwtSecret != "" {
+			protectedPosts := posts.Group("", middleware.JWTAuth(configured.jwtSecret))
+			protectedPosts.GET("/me", configured.postHandler.ListMine)
+			protectedPosts.POST("", configured.postHandler.Create)
+			protectedPosts.PUT("/:post_id", configured.postHandler.Update)
+			protectedPosts.POST("/:post_id/publish", configured.postHandler.Publish)
+			protectedPosts.GET("/:post_id", configured.postHandler.Get)
+		}
 	}
 
 	return router
