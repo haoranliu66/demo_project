@@ -72,6 +72,13 @@ func (s *PostService) Update(ctx context.Context, userID, postID int64, input do
 }
 
 func (s *PostService) Publish(ctx context.Context, userID, postID int64) (*domainpost.PostResource, error) {
+	if _, err := s.PreparePublish(ctx, userID, postID); err != nil {
+		return nil, err
+	}
+	return s.CompletePublish(ctx, userID, postID)
+}
+
+func (s *PostService) PreparePublish(ctx context.Context, userID, postID int64) (*domainpost.PostResource, error) {
 	if userID <= 0 || postID <= 0 {
 		return nil, ErrPostInvalidInput
 	}
@@ -85,6 +92,10 @@ func (s *PostService) Publish(ctx context.Context, userID, postID int64) (*domai
 	if post.Status != domainpost.StatusDraft {
 		return nil, ErrPostStateConflict
 	}
+	return post, nil
+}
+
+func (s *PostService) CompletePublish(ctx context.Context, userID, postID int64) (*domainpost.PostResource, error) {
 	if err := s.posts.Publish(ctx, postID, userID); errors.Is(err, repository.ErrPostNotFound) {
 		return nil, ErrPostStateConflict
 	} else if err != nil {

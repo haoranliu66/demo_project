@@ -27,12 +27,23 @@ type PostUseCase interface {
 }
 
 type PostHandler struct {
-	posts PostUseCase
-	abac  PostABACUseCase
+	posts   PostUseCase
+	abac    PostABACUseCase
+	economy PostEconomyUseCase
 }
 
 type PostABACUseCase interface {
 	CheckPostViewPermission(ctx context.Context, userID, postID int64, meta service.RequestMeta) error
+}
+
+type PostEconomyUseCase interface {
+	PublishPostView(ctx context.Context, userID int64, post *domainpost.PostResource, traceID string) error
+	PublishPostPublish(ctx context.Context, userID, postID int64, traceID string) error
+}
+
+type PostPublishWorkflow interface {
+	PreparePublish(ctx context.Context, userID, postID int64) (*domainpost.PostResource, error)
+	CompletePublish(ctx context.Context, userID, postID int64) (*domainpost.PostResource, error)
 }
 
 type createPostRequest struct {
@@ -61,6 +72,10 @@ func NewPostHandler(posts PostUseCase, abacServices ...PostABACUseCase) *PostHan
 		handler.abac = abacServices[0]
 	}
 	return handler
+}
+
+func NewPostHandlerWithEconomy(posts PostUseCase, abac PostABACUseCase, economy PostEconomyUseCase) *PostHandler {
+	return &PostHandler{posts: posts, abac: abac, economy: economy}
 }
 
 func (h *PostHandler) Create(c *gin.Context) {
@@ -133,6 +148,28 @@ func (h *PostHandler) Publish(c *gin.Context) {
 	if !ok {
 		return
 	}
+	if h.economy != nil {
+		workflow, ok := h.posts.(PostPublishWorkflow)
+		if !ok {
+			postError(c, errors.New("post publish workflow unavailable"))
+			return
+		}
+		if _, err := workflow.PreparePublish(c.Request.Context(), userID, postID); err != nil {
+			postError(c, err)
+			return
+		}
+		if err := h.economy.PublishPostPublish(c.Request.Context(), userID, postID, middleware.GetTraceID(c)); err != nil {
+			postError(c, err)
+			return
+		}
+		post, err := workflow.CompletePublish(c.Request.Context(), userID, postID)
+		if err != nil {
+			postError(c, err)
+			return
+		}
+		response.Success(c, gin.H{"post": post})
+		return
+	}
 	post, err := h.posts.Publish(c.Request.Context(), userID, postID)
 	if err != nil {
 		postError(c, err)
@@ -147,8 +184,12 @@ func (h *PostHandler) Get(c *gin.Context) {
 		return
 	}
 	if h.abac != nil {
+		currentGeo := c.GetHeader("X-User-Geo")
+		if currentGeo == "" {
+			currentGeo = c.GetHeader("X-Geo-Code")
+		}
 		err := h.abac.CheckPostViewPermission(c.Request.Context(), userID, postID, service.RequestMeta{
-			CurrentGeo: c.GetHeader("X-User-Geo"),
+			CurrentGeo: currentGeo,
 			ReqIP:      c.ClientIP(),
 			ReqTime:    time.Now(),
 			DeviceID:   c.GetHeader("X-Device-ID"),
@@ -162,6 +203,12 @@ func (h *PostHandler) Get(c *gin.Context) {
 	if err != nil {
 		postError(c, err)
 		return
+	}
+	if h.economy != nil {
+		if err := h.economy.PublishPostView(c.Request.Context(), userID, post, middleware.GetTraceID(c)); err != nil {
+			postError(c, err)
+			return
+		}
 	}
 	response.Success(c, gin.H{"post": post})
 }
@@ -273,6 +320,8 @@ func postError(c *gin.Context, err error) {
 		response.Error(c, http.StatusNotFound, 40400, "资源不存在或尚未公开发布")
 	case errors.Is(err, domainabac.ErrForbidden):
 		response.Error(c, http.StatusForbidden, 40300, "访问被拒绝")
+	case errors.Is(err, service.ErrEconomyPublishFailed):
+		response.Error(c, http.StatusServiceUnavailable, 50300, "计费事件投递失败，请稍后重试")
 	default:
 		response.Error(c, http.StatusInternalServerError, 50000, "internal server error")
 	}

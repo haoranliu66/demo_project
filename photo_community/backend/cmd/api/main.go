@@ -14,6 +14,7 @@ import (
 	"photo-community-backend/internal/config"
 	domainabac "photo-community-backend/internal/domain/abac"
 	"photo-community-backend/internal/handler"
+	kafkaadapter "photo-community-backend/internal/kafka"
 	"photo-community-backend/internal/repository"
 	"photo-community-backend/internal/server"
 	"photo-community-backend/internal/service"
@@ -55,7 +56,10 @@ func main() {
 		postRepository,
 		repository.NewResourceAllowlistRepository(db),
 	)
-	postHandler := handler.NewPostHandler(postService, abacService)
+	economyProducer := kafkaadapter.NewEconomyProducer(cfg.Kafka)
+	defer economyProducer.Close()
+	economyService := service.NewEconomyService(economyProducer, repository.NewUserAttributeRepository(db))
+	postHandler := handler.NewPostHandlerWithEconomy(postService, abacService, economyService)
 
 	httpServer := &http.Server{
 		Addr: cfg.HTTPAddr,
