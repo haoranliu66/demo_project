@@ -576,7 +576,7 @@ type Response[T any] struct {
 }
 十一、推荐实际开发顺序清单
 
-你可以严格按下面顺序写代码：
+按下面顺序写：
 
 1. 搭建 docker-compose：MySQL、Redis、Kafka、Zookeeper
 2. 初始化 Go 项目目录
@@ -603,8 +603,6 @@ type Response[T any] struct {
 23. 和前端联调错误码、trace_id、int64 string 字段
 24. 补充单元测试和接口测试
 十二、最小可运行版本 MVP
-
-第一版不要贪多，做到这个闭环即可：
 
 用户注册登录
 创建作品草稿

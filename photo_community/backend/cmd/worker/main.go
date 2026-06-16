@@ -8,6 +8,7 @@ import (
 	"sync"
 	"syscall"
 
+	"photo-community-backend/internal/cache"
 	"photo-community-backend/internal/config"
 	kafkaadapter "photo-community-backend/internal/kafka"
 	"photo-community-backend/internal/repository"
@@ -28,10 +29,18 @@ func main() {
 	if err := migrations.Up(db); err != nil {
 		log.Fatalf("run migrations: %v", err)
 	}
+	redisClient, err := cache.NewRedis(cfg.Redis)
+	if err != nil {
+		log.Printf("initialize redis: %v; continuing without redis cache invalidation", err)
+	}
+	if redisClient != nil {
+		defer redisClient.Close()
+	}
+	cacheStore := cache.NewStore(redisClient)
 
 	economyProducer := kafkaadapter.NewEconomyProducer(cfg.Kafka)
 	defer economyProducer.Close()
-	economyConsumer := kafkaadapter.NewEconomyConsumer(cfg.Kafka, repository.NewEconomyRepository(db))
+	economyConsumer := kafkaadapter.NewEconomyConsumer(cfg.Kafka, repository.NewEconomyRepository(db, cacheStore))
 	defer economyConsumer.Close()
 	trackingService := service.NewTrackingService(nil, economyProducer)
 	trackingConsumer := kafkaadapter.NewTrackingConsumer(cfg.Kafka, trackingService)

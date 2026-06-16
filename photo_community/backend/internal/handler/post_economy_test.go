@@ -20,6 +20,7 @@ import (
 
 type fakePostEconomyUseCase struct {
 	post *domainpost.PostResource
+	gets int
 }
 
 func (f *fakePostEconomyUseCase) Create(context.Context, domainpost.CreateInput) (*domainpost.PostResource, error) {
@@ -43,6 +44,7 @@ func (f *fakePostEconomyUseCase) CompletePublish(context.Context, int64, int64) 
 }
 
 func (f *fakePostEconomyUseCase) Get(context.Context, int64, int64) (*domainpost.PostResource, error) {
+	f.gets++
 	return f.post, nil
 }
 
@@ -56,16 +58,31 @@ func (f *fakePostEconomyUseCase) ListPublic(context.Context, int, int) (*domainp
 
 type allowABAC struct {
 	called bool
+	err    error
 }
 
 func (a *allowABAC) CheckPostViewPermission(context.Context, int64, int64, service.RequestMeta) error {
 	a.called = true
-	return nil
+	return a.err
 }
 
 type fakeHandlerEconomy struct {
 	publishErr error
 	viewCalled bool
+}
+
+func TestPostDetailDoesNotReadPostWhenABACDenies(t *testing.T) {
+	posts := &fakePostEconomyUseCase{post: &domainpost.PostResource{ID: 9, OwnerID: 1, Status: domainpost.StatusPublished}}
+	abac := &allowABAC{err: domainabac.ErrForbidden}
+	postHandler := handler.NewPostHandlerWithEconomy(posts, abac, nil)
+	router := server.NewRouter(server.WithPosts(postHandler, "test-secret"))
+	recorder := httptest.NewRecorder()
+	request := httptest.NewRequest(http.MethodGet, "/api/v1/posts/9", nil)
+	request.Header.Set("Authorization", "Bearer "+testJWT(t, 2))
+	router.ServeHTTP(recorder, request)
+	if recorder.Code != http.StatusForbidden || !abac.called || posts.gets != 0 {
+		t.Fatalf("unexpected flow status=%d abac=%v get_calls=%d body=%s", recorder.Code, abac.called, posts.gets, recorder.Body.String())
+	}
 }
 
 func (f *fakeHandlerEconomy) PublishPostView(context.Context, int64, *domainpost.PostResource, string) error {

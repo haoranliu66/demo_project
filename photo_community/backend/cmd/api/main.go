@@ -38,9 +38,12 @@ func main() {
 
 	redisClient, err := cache.NewRedis(cfg.Redis)
 	if err != nil {
-		log.Fatalf("initialize redis: %v", err)
+		log.Printf("initialize redis: %v; continuing without redis cache/rate limit", err)
 	}
-	defer redisClient.Close()
+	if redisClient != nil {
+		defer redisClient.Close()
+	}
+	cacheStore := cache.NewStore(redisClient)
 
 	userRepository := repository.NewUserRepository(db)
 	authService, err := service.NewAuthService(userRepository, cfg.JWTSecret)
@@ -48,17 +51,18 @@ func main() {
 		log.Fatalf("initialize auth service: %v", err)
 	}
 	authHandler := handler.NewAuthHandler(authService)
-	postRepository := repository.NewPostRepository(db)
+	postRepository := repository.NewCachedPostRepository(repository.NewPostRepository(db), cacheStore)
 	postService := service.NewPostService(postRepository)
+	userAttributeRepository := repository.NewCachedUserAttributeRepository(repository.NewUserAttributeRepository(db), cacheStore)
 	abacService := service.NewABACService(
 		domainabac.NewEngine(),
-		repository.NewUserAttributeRepository(db),
+		userAttributeRepository,
 		postRepository,
-		repository.NewResourceAllowlistRepository(db),
+		repository.NewCachedResourceAllowlistRepository(repository.NewResourceAllowlistRepository(db), cacheStore),
 	)
 	economyProducer := kafkaadapter.NewEconomyProducer(cfg.Kafka)
 	defer economyProducer.Close()
-	economyService := service.NewEconomyService(economyProducer, repository.NewUserAttributeRepository(db))
+	economyService := service.NewEconomyService(economyProducer, userAttributeRepository)
 	postHandler := handler.NewPostHandlerWithEconomy(postService, abacService, economyService)
 	trackingProducer := kafkaadapter.NewTrackingProducer(cfg.Kafka)
 	defer trackingProducer.Close()

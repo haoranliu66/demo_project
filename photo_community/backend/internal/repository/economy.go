@@ -8,17 +8,23 @@ import (
 	"math"
 	"strings"
 
+	"photo-community-backend/internal/cache"
 	"photo-community-backend/internal/domain/economy"
 
 	mysqldriver "github.com/go-sql-driver/mysql"
 )
 
 type EconomyRepository struct {
-	db *sql.DB
+	db    *sql.DB
+	cache *cache.Store
 }
 
-func NewEconomyRepository(db *sql.DB) *EconomyRepository {
-	return &EconomyRepository{db: db}
+func NewEconomyRepository(db *sql.DB, stores ...*cache.Store) *EconomyRepository {
+	repository := &EconomyRepository{db: db}
+	if len(stores) > 0 {
+		repository.cache = stores[0]
+	}
+	return repository
 }
 
 func (r *EconomyRepository) ProcessLedgerEvent(ctx context.Context, event economy.EconomyEvent) error {
@@ -76,5 +82,6 @@ func (r *EconomyRepository) ProcessLedgerEvent(ctx context.Context, event econom
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("commit economy transaction: %w", err)
 	}
+	r.cache.Del(ctx, cache.UserPointsKey(event.UserID))
 	return nil
 }
