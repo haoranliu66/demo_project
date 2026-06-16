@@ -1,0 +1,221 @@
+{
+  "info": {
+    "name": "Photo Community Backend API",
+    "description": "Postman/Apifox collection for local backend integration. After running Login, copy data.token from the response into the collection variable token.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:8080",
+      "type": "string"
+    },
+    {
+      "key": "token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "post_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "username",
+      "value": "creator_demo",
+      "type": "string"
+    },
+    {
+      "key": "password",
+      "value": "Password123!",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Healthz",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/healthz"
+      }
+    },
+    {
+      "name": "Ping",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/api/v1/ping"
+      }
+    },
+    {
+      "name": "Auth - Register",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"{{username}}\",\n  \"password\": \"{{password}}\"\n}"
+        },
+        "url": "{{base_url}}/api/v1/auth/register"
+      }
+    },
+    {
+      "name": "Auth - Login",
+      "request": {
+        "description": "After success, manually copy response data.token to collection variable token.",
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"{{username}}\",\n  \"password\": \"{{password}}\"\n}"
+        },
+        "url": "{{base_url}}/api/v1/auth/login"
+      }
+    },
+    {
+      "name": "Users - Me",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{base_url}}/api/v1/users/me"
+      }
+    },
+    {
+      "name": "Posts - Create Draft",
+      "request": {
+        "description": "After success, manually copy response data.post.id to collection variable post_id.",
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"城市夜景\",\n  \"description\": \"上海外滩夜景\",\n  \"content_url\": \"https://example.com/image.jpg\",\n  \"thumbnail_url\": \"https://example.com/thumb.jpg\",\n  \"req_points\": \"0\",\n  \"req_group_id\": \"0\",\n  \"geo_limit_code\": \"\"\n}"
+        },
+        "url": "{{base_url}}/api/v1/posts"
+      }
+    },
+    {
+      "name": "Posts - Update Draft",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"城市夜景 Updated\",\n  \"description\": \"更新后的描述\",\n  \"content_url\": \"https://example.com/image-updated.jpg\",\n  \"thumbnail_url\": \"https://example.com/thumb-updated.jpg\",\n  \"req_points\": \"0\",\n  \"req_group_id\": \"0\",\n  \"geo_limit_code\": \"\"\n}"
+        },
+        "url": "{{base_url}}/api/v1/posts/{{post_id}}"
+      }
+    },
+    {
+      "name": "Posts - Publish",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{base_url}}/api/v1/posts/{{post_id}}/publish"
+      }
+    },
+    {
+      "name": "Posts - Detail",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "X-User-Geo",
+            "value": "CN-SH",
+            "disabled": true
+          },
+          {
+            "key": "X-Device-ID",
+            "value": "postman-device"
+          }
+        ],
+        "url": "{{base_url}}/api/v1/posts/{{post_id}}"
+      }
+    },
+    {
+      "name": "Posts - My Posts",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{base_url}}/api/v1/posts/me?page=1&page_size=20"
+      }
+    },
+    {
+      "name": "Posts - Public",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/api/v1/posts/public?page=1&page_size=20"
+      }
+    },
+    {
+      "name": "Tracking - Events",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "X-Device-ID",
+            "value": "postman-device"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"events\": [\n    {\n      \"event_id\": \"manual-share-001\",\n      \"event_type\": \"SHARE\",\n      \"resource_id\": \"{{post_id}}\",\n      \"timestamp\": 1718445817000,\n      \"payload\": {\n        \"source\": \"post_detail\"\n      }\n    }\n  ]\n}"
+        },
+        "url": "{{base_url}}/api/v1/tracking/events"
+      }
+    }
+  ]
+}

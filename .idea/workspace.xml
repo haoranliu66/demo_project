@@ -5,16 +5,7 @@
   </component>
   <component name="ChangeListManager">
     <list default="true" id="b2f98e80-237c-4e54-86e4-6342b924603d" name="Changes" comment="">
-      <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/photo_community/backend/cmd/api/main.go" beforeDir="false" afterPath="$PROJECT_DIR$/photo_community/backend/cmd/api/main.go" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/photo_community/backend/cmd/worker/main.go" beforeDir="false" afterPath="$PROJECT_DIR$/photo_community/backend/cmd/worker/main.go" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/photo_community/backend/go.mod" beforeDir="false" afterPath="$PROJECT_DIR$/photo_community/backend/go.mod" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/photo_community/backend/go.sum" beforeDir="false" afterPath="$PROJECT_DIR$/photo_community/backend/go.sum" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/photo_community/backend/internal/domain/economy/event.go" beforeDir="false" afterPath="$PROJECT_DIR$/photo_community/backend/internal/domain/economy/event.go" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/photo_community/backend/internal/repository/economy.go" beforeDir="false" afterPath="$PROJECT_DIR$/photo_community/backend/internal/repository/economy.go" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/photo_community/backend/internal/repository/economy_test.go" beforeDir="false" afterPath="$PROJECT_DIR$/photo_community/backend/internal/repository/economy_test.go" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/photo_community/backend/internal/server/router.go" beforeDir="false" afterPath="$PROJECT_DIR$/photo_community/backend/internal/server/router.go" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/photo_community/backend/internal/service/auth_test.go" beforeDir="false" afterPath="$PROJECT_DIR$/photo_community/backend/internal/service/auth_test.go" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/photo_community/backend.md" beforeDir="false" afterPath="$PROJECT_DIR$/photo_community/backend.md" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />

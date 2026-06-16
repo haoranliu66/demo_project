@@ -1,0 +1,832 @@
+openapi: 3.0.3
+info:
+  title: Photo Community Backend API
+  version: 1.0.0
+  description: |
+    摄影创作者社区后端接口契约。
+
+    所有接口响应统一包装为 ApiResponse：
+    `code`, `msg`, `data`, `trace_id`。
+
+    注意：当前历史接口成功响应多数返回 `code: 0`，tracking/events 返回 `code: 20000`。
+    前端联调建议将 HTTP 2xx 且 code 为 0 或 20000 都视为成功。
+servers:
+  - url: http://localhost:8080
+    description: Local API, current .env HTTP_ADDR=:8080
+  - url: http://localhost:8081
+    description: Alternate local API port
+tags:
+  - name: Health
+  - name: Auth
+  - name: Posts
+  - name: Tracking
+
+paths:
+  /healthz:
+    get:
+      tags: [Health]
+      summary: Health check
+      parameters:
+        - $ref: "#/components/parameters/TraceIDHeader"
+      responses:
+        "200":
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ApiResponse"
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          status:
+                            type: string
+                            example: ok
+
+  /api/v1/ping:
+    get:
+      tags: [Health]
+      summary: API ping
+      parameters:
+        - $ref: "#/components/parameters/TraceIDHeader"
+      responses:
+        "200":
+          description: Pong
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ApiResponse"
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          message:
+                            type: string
+                            example: pong
+
+  /api/v1/auth/register:
+    post:
+      tags: [Auth]
+      summary: Register user
+      parameters:
+        - $ref: "#/components/parameters/TraceIDHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterRequest"
+      responses:
+        "201":
+          description: Registered
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ApiResponse"
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          user:
+                            $ref: "#/components/schemas/AuthUser"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "409":
+          description: Username already exists
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /api/v1/auth/login:
+    post:
+      tags: [Auth]
+      summary: Login user
+      description: IP fixed-window rate limit, 20 requests per minute.
+      parameters:
+        - $ref: "#/components/parameters/TraceIDHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+      responses:
+        "200":
+          description: Login success
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ApiResponse"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/LoginResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+
+  /api/v1/users/me:
+    get:
+      tags: [Auth]
+      summary: Get current user
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/TraceIDHeader"
+        - $ref: "#/components/parameters/AuthorizationHeader"
+      responses:
+        "200":
+          description: Current user
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ApiResponse"
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          user:
+                            $ref: "#/components/schemas/AuthUser"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/v1/posts:
+    post:
+      tags: [Posts]
+      summary: Create post draft
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/AuthorizationHeader"
+        - $ref: "#/components/parameters/TraceIDHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreatePostRequest"
+      responses:
+        "201":
+          description: Draft created
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ApiResponse"
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          post:
+                            $ref: "#/components/schemas/PostResource"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/v1/posts/{post_id}:
+    parameters:
+      - $ref: "#/components/parameters/PostIDPath"
+    put:
+      tags: [Posts]
+      summary: Update draft post
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/AuthorizationHeader"
+        - $ref: "#/components/parameters/TraceIDHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdatePostRequest"
+      responses:
+        "200":
+          description: Draft updated
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ApiResponse"
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          post:
+                            $ref: "#/components/schemas/PostResource"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+    get:
+      tags: [Posts]
+      summary: Get post detail
+      description: |
+        Requires JWT. ABAC is checked before reading post detail.
+        Header `X-User-Geo` is used for geo restriction.
+        Paid non-owner views publish VIEW_DEDUCT economy event asynchronously.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/AuthorizationHeader"
+        - $ref: "#/components/parameters/TraceIDHeader"
+        - $ref: "#/components/parameters/UserGeoHeader"
+        - $ref: "#/components/parameters/DeviceIDHeader"
+      responses:
+        "200":
+          description: Post detail
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ApiResponse"
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          post:
+                            $ref: "#/components/schemas/PostResource"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "402":
+          $ref: "#/components/responses/InsufficientFunds"
+        "403":
+          description: Geo, group, or generic permission denied
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
+  /api/v1/posts/{post_id}/publish:
+    post:
+      tags: [Posts]
+      summary: Publish draft post
+      description: Publishes PUBLISH_DEDUCT economy event before changing post status to PUBLISHED.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/PostIDPath"
+        - $ref: "#/components/parameters/AuthorizationHeader"
+        - $ref: "#/components/parameters/TraceIDHeader"
+      responses:
+        "200":
+          description: Published
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ApiResponse"
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          post:
+                            $ref: "#/components/schemas/PostResource"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "402":
+          $ref: "#/components/responses/InsufficientFunds"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
+  /api/v1/posts/me:
+    get:
+      tags: [Posts]
+      summary: List my posts
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/AuthorizationHeader"
+        - $ref: "#/components/parameters/TraceIDHeader"
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [DRAFT, PUBLISHED]
+        - $ref: "#/components/parameters/PageQuery"
+        - $ref: "#/components/parameters/PageSizeQuery"
+      responses:
+        "200":
+          description: My posts
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ApiResponse"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/PostListResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/v1/posts/public:
+    get:
+      tags: [Posts]
+      summary: List public posts
+      parameters:
+        - $ref: "#/components/parameters/TraceIDHeader"
+        - $ref: "#/components/parameters/PageQuery"
+        - $ref: "#/components/parameters/PageSizeQuery"
+      responses:
+        "200":
+          description: Public published posts
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ApiResponse"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/PostListResponse"
+
+  /api/v1/tracking/events:
+    post:
+      tags: [Tracking]
+      summary: Batch publish tracking events
+      description: |
+        Requires JWT. Up to 100 events per request.
+        Server fills user_id, ip, device_id and trace_id before writing Kafka topic tracking_events.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/AuthorizationHeader"
+        - $ref: "#/components/parameters/TraceIDHeader"
+        - $ref: "#/components/parameters/DeviceIDHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TrackingEventsRequest"
+      responses:
+        "200":
+          description: Accepted
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ApiResponse"
+                  - type: object
+                    properties:
+                      code:
+                        type: integer
+                        example: 20000
+                      msg:
+                        type: string
+                        example: ok
+                      data:
+                        $ref: "#/components/schemas/TrackingEventsResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    AuthorizationHeader:
+      name: Authorization
+      in: header
+      required: true
+      description: Bearer JWT, format `Bearer <token>`.
+      schema:
+        type: string
+    TraceIDHeader:
+      name: X-Trace-ID
+      in: header
+      required: false
+      description: Optional client trace ID. Server returns trace_id in response body and X-Trace-ID response header.
+      schema:
+        type: string
+    UserGeoHeader:
+      name: X-User-Geo
+      in: header
+      required: false
+      description: ABAC geo code, for example `CN-SH`. If resource has geo_limit_code and this header is missing or different, request is denied.
+      schema:
+        type: string
+        example: CN-SH
+    DeviceIDHeader:
+      name: X-Device-ID
+      in: header
+      required: false
+      description: Client device ID, used by tracking events and ABAC environment.
+      schema:
+        type: string
+    PostIDPath:
+      name: post_id
+      in: path
+      required: true
+      description: Post ID. int64 serialized as string in JSON responses.
+      schema:
+        type: string
+        example: "100456"
+    PageQuery:
+      name: page
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+    PageSizeQuery:
+      name: page_size
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+
+  responses:
+    BadRequest:
+      description: Invalid parameters
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          example:
+            code: 40001
+            msg: invalid parameters
+            data: null
+            trace_id: req_xxx
+    Unauthorized:
+      description: Missing or invalid token
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          example:
+            code: 40100
+            msg: unauthorized
+            data: null
+            trace_id: req_xxx
+    InsufficientFunds:
+      description: Insufficient points
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          example:
+            code: 40210
+            msg: 积分不足
+            data: null
+            trace_id: req_xxx
+    Forbidden:
+      description: Permission denied
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          example:
+            code: 40300
+            msg: 访问被拒绝
+            data: null
+            trace_id: req_xxx
+    NotFound:
+      description: Resource not found or not published
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          example:
+            code: 40400
+            msg: 资源不存在或尚未公开发布
+            data: null
+            trace_id: req_xxx
+    Conflict:
+      description: State conflict
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          example:
+            code: 40900
+            msg: post state conflict
+            data: null
+            trace_id: req_xxx
+    RateLimited:
+      description: Too many requests
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          example:
+            code: 42900
+            msg: 请求过于频繁，请稍后再试
+            data: null
+            trace_id: req_xxx
+    ServiceUnavailable:
+      description: Kafka publish failed or service unavailable
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          example:
+            code: 50300
+            msg: 服务暂不可用
+            data: null
+            trace_id: req_xxx
+
+  schemas:
+    ApiResponse:
+      type: object
+      required: [code, msg, trace_id]
+      properties:
+        code:
+          type: integer
+          description: Business code. Current legacy success code may be 0; standard success code is 20000.
+          example: 0
+        msg:
+          type: string
+          example: success
+        data:
+          nullable: true
+        trace_id:
+          type: string
+          example: 5160c05d150ef45af3928429777b0d18
+
+    ErrorResponse:
+      allOf:
+        - $ref: "#/components/schemas/ApiResponse"
+        - type: object
+          properties:
+            data:
+              nullable: true
+              example: null
+
+    RegisterRequest:
+      type: object
+      required: [username, password]
+      properties:
+        username:
+          type: string
+          minLength: 3
+          maxLength: 32
+          example: creator_a
+        password:
+          type: string
+          minLength: 8
+          maxLength: 72
+          format: password
+          example: Password123!
+
+    LoginRequest:
+      type: object
+      required: [username, password]
+      properties:
+        username:
+          type: string
+          example: creator_a
+        password:
+          type: string
+          format: password
+          example: Password123!
+
+    AuthUser:
+      type: object
+      properties:
+        id:
+          type: string
+          description: User int64 ID serialized as string.
+          example: "17"
+        username:
+          type: string
+          example: creator_a
+        status:
+          type: integer
+          example: 1
+        points_balance:
+          type: string
+          description: Points balance in cents. "10000" means 100.00 points.
+          example: "10000"
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    LoginResponse:
+      type: object
+      properties:
+        token:
+          type: string
+          example: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+        token_type:
+          type: string
+          example: Bearer
+        expires_in:
+          type: integer
+          example: 86400
+        user:
+          $ref: "#/components/schemas/AuthUser"
+
+    PostResource:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Post int64 ID serialized as string.
+          example: "100456"
+        owner_id:
+          type: string
+          description: Owner int64 user ID serialized as string.
+          example: "17"
+        title:
+          type: string
+          example: 城市夜景
+        description:
+          type: string
+          example: 上海外滩夜景
+        content_url:
+          type: string
+          format: uri
+          example: https://example.com/image.jpg
+        thumbnail_url:
+          type: string
+          format: uri
+          example: https://example.com/thumb.jpg
+        req_points:
+          type: string
+          description: Required points in cents. "5000" means 50.00 points.
+          example: "5000"
+        req_group_id:
+          type: string
+          description: Required group int64 ID. "0" means no group restriction.
+          example: "0"
+        geo_limit_code:
+          type: string
+          description: Geo restriction code. Empty string means unrestricted.
+          example: CN-SH
+        status:
+          type: string
+          enum: [DRAFT, PUBLISHED]
+          example: PUBLISHED
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    CreatePostRequest:
+      type: object
+      required: [title, content_url]
+      properties:
+        title:
+          type: string
+          example: 城市夜景
+        description:
+          type: string
+          example: 上海外滩夜景
+        content_url:
+          type: string
+          format: uri
+          example: https://example.com/image.jpg
+        thumbnail_url:
+          type: string
+          format: uri
+          example: https://example.com/thumb.jpg
+        req_points:
+          type: string
+          description: Points in cents. Defaults to "0".
+          example: "5000"
+        req_group_id:
+          type: string
+          description: "0 means no group restriction."
+          example: "0"
+        geo_limit_code:
+          type: string
+          example: CN-SH
+
+    UpdatePostRequest:
+      type: object
+      properties:
+        title:
+          type: string
+        description:
+          type: string
+        content_url:
+          type: string
+          format: uri
+        thumbnail_url:
+          type: string
+          format: uri
+        req_points:
+          type: string
+          description: Points in cents.
+          example: "5000"
+        req_group_id:
+          type: string
+          example: "0"
+        geo_limit_code:
+          type: string
+          example: CN-SH
+
+    PostListResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PostResource"
+        page:
+          type: integer
+          example: 1
+        page_size:
+          type: integer
+          example: 20
+
+    TrackingEventRequest:
+      type: object
+      required: [event_id, event_type, resource_id, timestamp]
+      properties:
+        event_id:
+          type: string
+          example: uuid-1234
+        event_type:
+          type: string
+          enum: [CLICK, SCROLL, SHARE, INVITE_COPY, FORM_SUBMIT]
+          example: SHARE
+        resource_id:
+          type: string
+          description: Resource int64 ID serialized as string.
+          example: "100456"
+        timestamp:
+          type: integer
+          format: int64
+          description: Client event timestamp. Milliseconds are accepted.
+          example: 1718445817000
+        payload:
+          type: object
+          additionalProperties: true
+          example:
+            source: post_detail
+
+    TrackingEventsRequest:
+      type: object
+      required: [events]
+      properties:
+        events:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            $ref: "#/components/schemas/TrackingEventRequest"
+
+    TrackingEventsResponse:
+      type: object
+      properties:
+        accepted:
+          type: integer
+          example: 1

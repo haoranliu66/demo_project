@@ -567,7 +567,7 @@ type Response[T any] struct {
 
 {
   "code": 40210,
-  "msg": "您的光影分不足，解锁需 50.00 分",
+  "msg": "您的积分不足，解锁需 50.00 分",
   "data": {
     "required_points": "5000",
     "current_points": "2000"
