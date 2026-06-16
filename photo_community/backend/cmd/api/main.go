@@ -60,12 +60,18 @@ func main() {
 	defer economyProducer.Close()
 	economyService := service.NewEconomyService(economyProducer, repository.NewUserAttributeRepository(db))
 	postHandler := handler.NewPostHandlerWithEconomy(postService, abacService, economyService)
+	trackingProducer := kafkaadapter.NewTrackingProducer(cfg.Kafka)
+	defer trackingProducer.Close()
+	trackingService := service.NewTrackingService(trackingProducer, economyProducer)
+	trackingHandler := handler.NewTrackingHandler(trackingService)
 
 	httpServer := &http.Server{
 		Addr: cfg.HTTPAddr,
 		Handler: server.NewRouter(
 			server.WithAuth(authHandler, cfg.JWTSecret),
 			server.WithPosts(postHandler, cfg.JWTSecret),
+			server.WithTracking(trackingHandler, cfg.JWTSecret),
+			server.WithRedis(redisClient),
 		),
 		ReadHeaderTimeout: 5 * time.Second,
 	}

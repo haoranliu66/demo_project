@@ -1,17 +1,22 @@
 package server
 
 import (
+	"time"
+
 	"photo-community-backend/internal/handler"
 	"photo-community-backend/internal/middleware"
 	"photo-community-backend/internal/response"
 
 	"github.com/gin-gonic/gin"
+	"github.com/redis/go-redis/v9"
 )
 
 type routerOptions struct {
-	authHandler *handler.AuthHandler
-	postHandler *handler.PostHandler
-	jwtSecret   string
+	authHandler     *handler.AuthHandler
+	postHandler     *handler.PostHandler
+	trackingHandler *handler.TrackingHandler
+	redisClient     *redis.Client
+	jwtSecret       string
 }
 
 type Option func(*routerOptions)
@@ -27,6 +32,19 @@ func WithPosts(postHandler *handler.PostHandler, jwtSecret string) Option {
 	return func(options *routerOptions) {
 		options.postHandler = postHandler
 		options.jwtSecret = jwtSecret
+	}
+}
+
+func WithTracking(trackingHandler *handler.TrackingHandler, jwtSecret string) Option {
+	return func(options *routerOptions) {
+		options.trackingHandler = trackingHandler
+		options.jwtSecret = jwtSecret
+	}
+}
+
+func WithRedis(redisClient *redis.Client) Option {
+	return func(options *routerOptions) {
+		options.redisClient = redisClient
 	}
 }
 
@@ -51,7 +69,11 @@ func NewRouter(options ...Option) *gin.Engine {
 	if configured.authHandler != nil && configured.jwtSecret != "" {
 		auth := v1.Group("/auth")
 		auth.POST("/register", configured.authHandler.Register)
-		auth.POST("/login", configured.authHandler.Login)
+		auth.POST(
+			"/login",
+			middleware.RateLimit(configured.redisClient, 20, time.Minute, middleware.IPRateLimitKey("rate:ip:")),
+			configured.authHandler.Login,
+		)
 
 		users := v1.Group("/users", middleware.JWTAuth(configured.jwtSecret))
 		users.GET("/me", configured.authHandler.Me)
@@ -67,8 +89,21 @@ func NewRouter(options ...Option) *gin.Engine {
 			protectedPosts.POST("", configured.postHandler.Create)
 			protectedPosts.PUT("/:post_id", configured.postHandler.Update)
 			protectedPosts.POST("/:post_id/publish", configured.postHandler.Publish)
-			protectedPosts.GET("/:post_id", configured.postHandler.Get)
+			protectedPosts.GET(
+				"/:post_id",
+				middleware.RateLimit(configured.redisClient, 120, time.Minute, middleware.UserOrIPRateLimitKey("rate:user:")),
+				configured.postHandler.Get,
+			)
 		}
+	}
+
+	if configured.trackingHandler != nil && configured.jwtSecret != "" {
+		tracking := v1.Group("/tracking", middleware.JWTAuth(configured.jwtSecret))
+		tracking.POST(
+			"/events",
+			middleware.RateLimit(configured.redisClient, 60, time.Minute, middleware.UserOrIPRateLimitKey("rate:user:")),
+			configured.trackingHandler.PublishEvents,
+		)
 	}
 
 	return router

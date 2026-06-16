@@ -73,7 +73,7 @@ func TestLoginReturnsJWTClaims(t *testing.T) {
 		Status:       domainuser.StatusActive,
 	}}
 	auth, _ := NewAuthService(store, "test-secret")
-	fixedNow := time.Date(2026, 6, 15, 12, 0, 0, 0, time.UTC)
+	fixedNow := time.Now().Truncate(time.Second)
 	auth.now = func() time.Time { return fixedNow }
 
 	result, err := auth.Login(context.Background(), "creator", "password123")

@@ -23,7 +23,7 @@ func NewEconomyRepository(db *sql.DB) *EconomyRepository {
 
 func (r *EconomyRepository) ProcessLedgerEvent(ctx context.Context, event economy.EconomyEvent) error {
 	if strings.TrimSpace(event.EventID) == "" || event.UserID <= 0 || event.ResourceID <= 0 || event.PointsDelta == 0 ||
-		(event.ActionType != economy.ActionViewDeduct && event.ActionType != economy.ActionPublishDeduct) {
+		(event.ActionType != economy.ActionViewDeduct && event.ActionType != economy.ActionPublishDeduct && event.ActionType != economy.ActionShareReward) {
 		return economy.ErrInvalidEvent
 	}
 

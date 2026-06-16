@@ -15,6 +15,7 @@ type EconomyEvent struct {
 const (
 	ActionViewDeduct    = "VIEW_DEDUCT"
 	ActionPublishDeduct = "PUBLISH_DEDUCT"
+	ActionShareReward   = "SHARE_REWARD"
 )
 
 var (

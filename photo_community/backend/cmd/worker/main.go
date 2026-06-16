@@ -5,11 +5,13 @@ import (
 	"log"
 	"os/signal"
 	"strings"
+	"sync"
 	"syscall"
 
 	"photo-community-backend/internal/config"
 	kafkaadapter "photo-community-backend/internal/kafka"
 	"photo-community-backend/internal/repository"
+	"photo-community-backend/internal/service"
 	"photo-community-backend/migrations"
 )
 
@@ -27,8 +29,14 @@ func main() {
 		log.Fatalf("run migrations: %v", err)
 	}
 
-	consumer := kafkaadapter.NewEconomyConsumer(cfg.Kafka, repository.NewEconomyRepository(db))
-	defer consumer.Close()
+	economyProducer := kafkaadapter.NewEconomyProducer(cfg.Kafka)
+	defer economyProducer.Close()
+	economyConsumer := kafkaadapter.NewEconomyConsumer(cfg.Kafka, repository.NewEconomyRepository(db))
+	defer economyConsumer.Close()
+	trackingService := service.NewTrackingService(nil, economyProducer)
+	trackingConsumer := kafkaadapter.NewTrackingConsumer(cfg.Kafka, trackingService)
+	defer trackingConsumer.Close()
+
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
@@ -38,7 +46,34 @@ func main() {
 		kafkaadapter.EconomyEventsTopic,
 		kafkaadapter.EconomyConsumerGroupID,
 	)
-	if err := consumer.Run(ctx); err != nil {
-		log.Fatalf("run economy consumer: %v", err)
+	log.Printf(
+		"tracking worker started brokers=%s topic=%s group_id=%s",
+		strings.Join(cfg.Kafka.Brokers, ","),
+		kafkaadapter.TrackingEventsTopic,
+		kafkaadapter.TrackingConsumerGroupID,
+	)
+
+	errCh := make(chan error, 2)
+	var wg sync.WaitGroup
+	wg.Add(2)
+	go func() {
+		defer wg.Done()
+		errCh <- economyConsumer.Run(ctx)
+	}()
+	go func() {
+		defer wg.Done()
+		errCh <- trackingConsumer.Run(ctx)
+	}()
+
+	select {
+	case err := <-errCh:
+		if err != nil {
+			stop()
+			wg.Wait()
+			log.Fatalf("run worker: %v", err)
+		}
+	case <-ctx.Done():
 	}
+	stop()
+	wg.Wait()
 }
