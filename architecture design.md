@@ -429,8 +429,6 @@ func handleABACError(c *gin.Context, err error) {
 
 ```
 
-**如何使用该中间件？**
-在路由注册时，像这样挂载：
 
 ```go
 // 查看高清原图接口，需要进行 VIEW 鉴权
@@ -444,7 +442,6 @@ posts.GET("/:post_id/highres", middleware.ABACAuthMiddleware(engine, abac.Action
 
 当用户通过了上面的中间件，成功看了高清图或者发布了作品，系统就需要进行**扣分**了。如果是前端传来的别人转发作品的打点，系统就需要给创作者**加分**。
 
-这段逻辑的挑战在于：**不能重复扣费，且流水和余额必须同时更新。**
 
 #### 1. 消息结构体定义 (Message Payload)
 
@@ -462,7 +459,6 @@ type EconomyEvent struct {
 
 #### 2. 消费者事务处理逻辑 (Go database/sql 伪代码)
 
-我们假设你使用的是标准库 `database/sql` 或者 GORM。这里展示最核心的**事务与防重放（幂等性）机制**。
 
 ```go
 package consumer
