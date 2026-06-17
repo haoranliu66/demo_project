@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"log"
 	"time"
 
@@ -23,6 +22,8 @@ type EconomyEventProcessor interface {
 type EconomyConsumer struct {
 	reader    *kafkago.Reader
 	processor EconomyEventProcessor
+	topic     string
+	groupID   string
 }
 
 func NewEconomyConsumer(cfg config.KafkaConfig, processor EconomyEventProcessor) *EconomyConsumer {
@@ -33,44 +34,63 @@ func NewEconomyConsumer(cfg config.KafkaConfig, processor EconomyEventProcessor)
 			MaxWait: time.Second, StartOffset: kafkago.FirstOffset,
 		}),
 		processor: processor,
+		topic:     EconomyEventsTopic,
+		groupID:   EconomyConsumerGroupID,
 	}
 }
 
 func (c *EconomyConsumer) Run(ctx context.Context) error {
+	backoff := time.Duration(0)
 	for {
 		message, err := c.reader.FetchMessage(ctx)
 		if err != nil {
-			if ctx.Err() != nil {
+			if isContextDone(ctx, err) {
 				return nil
 			}
-			return fmt.Errorf("fetch economy event: %w", err)
-		}
-		var event economy.EconomyEvent
-		if err := json.Unmarshal(message.Value, &event); err != nil {
-			log.Printf("discard malformed economy event at offset %d: %v", message.Offset, err)
-			if err := c.reader.CommitMessages(ctx, message); err != nil {
-				return fmt.Errorf("commit malformed economy event: %w", err)
+			backoff = nextBackoff(backoff)
+			log.Printf("consumer fetch failed topic=%s group=%s err=%v backoff=%s", c.topic, c.groupID, err, backoff)
+			if !sleepBackoff(ctx, backoff) {
+				return nil
 			}
 			continue
 		}
-		for {
-			err := c.processor.ProcessLedgerEvent(ctx, event)
-			if err == nil {
-				break
+		backoff = 0
+
+		var event economy.EconomyEvent
+		if err := json.Unmarshal(message.Value, &event); err != nil {
+			log.Printf("discard malformed economy event topic=%s group=%s offset=%d err=%v", c.topic, c.groupID, message.Offset, err)
+			if err := c.reader.CommitMessages(ctx, message); err != nil {
+				log.Printf("commit malformed economy event failed topic=%s group=%s offset=%d err=%v", c.topic, c.groupID, message.Offset, err)
+			}
+			continue
+		}
+
+		if err := c.processor.ProcessLedgerEvent(ctx, event); err != nil {
+			if isContextDone(ctx, err) {
+				return nil
 			}
 			if errors.Is(err, economy.ErrInsufficientBalance) || errors.Is(err, economy.ErrInvalidEvent) {
-				log.Printf("discard economy event %s: %v", event.EventID, err)
-				break
+				log.Printf("discard economy event topic=%s group=%s event_id=%s err=%v", c.topic, c.groupID, event.EventID, err)
+				if err := c.reader.CommitMessages(ctx, message); err != nil {
+					log.Printf("commit discarded economy event failed topic=%s group=%s event_id=%s err=%v", c.topic, c.groupID, event.EventID, err)
+				}
+				continue
 			}
-			log.Printf("retry economy event %s after error: %v", event.EventID, err)
-			select {
-			case <-ctx.Done():
+			backoff = nextBackoff(backoff)
+			log.Printf("process economy event failed topic=%s group=%s event_id=%s err=%v backoff=%s", c.topic, c.groupID, event.EventID, err, backoff)
+			if !sleepBackoff(ctx, backoff) {
 				return nil
-			case <-time.After(time.Second):
 			}
+			continue
 		}
+		backoff = 0
+
 		if err := c.reader.CommitMessages(ctx, message); err != nil {
-			return fmt.Errorf("commit economy event %s: %w", event.EventID, err)
+			if isContextDone(ctx, err) {
+				return nil
+			}
+			log.Printf("commit economy event failed topic=%s group=%s event_id=%s err=%v", c.topic, c.groupID, event.EventID, err)
+			continue
 		}
 	}
 }

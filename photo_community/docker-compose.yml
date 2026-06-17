@@ -2,7 +2,7 @@ name : photo_community
 services:
   mysql:
     image: mysql:8.4
-    container_name: photo-community-mysql
+    container_name: mysql
     restart: unless-stopped
     environment:
       MYSQL_ROOT_PASSWORD: root123
@@ -21,7 +21,7 @@ services:
 
   redis:
     image: redis:7.4-alpine
-    container_name: photo-community-redis
+    container_name: redis
     restart: unless-stopped
     ports:
       - "6379:6379"
@@ -35,7 +35,7 @@ services:
 
   zookeeper:
     image: confluentinc/cp-zookeeper:7.7.1
-    container_name: photo-community-zookeeper
+    container_name: zookeeper
     restart: unless-stopped
     environment:
       ZOOKEEPER_CLIENT_PORT: 2181
@@ -45,7 +45,7 @@ services:
 
   kafka:
     image: confluentinc/cp-kafka:7.7.1
-    container_name: photo-community-kafka
+    container_name: kafka
     restart: unless-stopped
     depends_on:
       - zookeeper
@@ -54,12 +54,14 @@ services:
     environment:
       KAFKA_BROKER_ID: 1
       KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:29092,PLAINTEXT_HOST://0.0.0.0:9092
       KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
-      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:29092,PLAINTEXT_HOST://localhost:8924
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:29092,PLAINTEXT_HOST://127.0.0.1:8924
       KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
       KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
 
 volumes:
   mysql_data:

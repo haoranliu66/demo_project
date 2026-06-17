@@ -1,6 +1,11 @@
+import type { ApiError } from '../types/api'
 import type { TrackingEvent, TrackingEventType } from '../types/tracking'
 import { useAuthStore } from '../stores/useAuthStore'
 import api from './request'
+
+interface TrackOptions {
+  immediate?: boolean
+}
 
 const createEventId = (): string => {
   if (crypto.randomUUID) {
@@ -21,14 +26,14 @@ class Tracker {
     }, 5000)
   }
 
-  track(
+  async track(
     eventType: TrackingEventType,
     resourceId: string,
-    payload?: Record<string, unknown>,
-  ): void {
+    options?: TrackOptions,
+  ): Promise<boolean> {
     const { token } = useAuthStore.getState()
     if (!token) {
-      return
+      return false
     }
 
     this.buffer.push({
@@ -36,25 +41,33 @@ class Tracker {
       event_type: eventType,
       resource_id: resourceId,
       timestamp: Date.now(),
-      payload,
     })
 
-    if (this.buffer.length >= this.batchSize) {
-      void this.flush()
+    if (options?.immediate || this.buffer.length >= this.batchSize) {
+      return this.flush()
     }
+
+    return true
   }
 
-  async flush(): Promise<void> {
+  async flush(): Promise<boolean> {
     const { token } = useAuthStore.getState()
     if (!token || this.buffer.length === 0) {
-      return
+      return false
     }
 
-    const events = this.buffer.splice(0, this.buffer.length)
+    const events = this.buffer.splice(0, Math.min(this.buffer.length, 100))
     try {
-      await api.post('/tracking/events', { events })
-    } catch {
-      this.buffer = [...events, ...this.buffer].slice(0, this.batchSize)
+      await api.post('/tracking/events', { events }, { silentErrors: true })
+      return true
+    } catch (error) {
+      const apiError = error as ApiError
+      console.warn('Tracking flush failed', {
+        code: apiError.code,
+        msg: apiError.msg,
+        trace_id: apiError.trace_id,
+      })
+      return false
     }
   }
 

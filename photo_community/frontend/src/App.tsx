@@ -9,6 +9,7 @@ import { useEconomyStore } from './stores/useEconomyStore'
 import { CreatePost } from './pages/CreatePost'
 import { Dashboard } from './pages/Dashboard'
 import { Login } from './pages/Login'
+import { ManualTest } from './pages/ManualTest'
 import { MyPosts } from './pages/MyPosts'
 import { PostDetail } from './pages/PostDetail'
 import { PublicPosts } from './pages/PublicPosts'
@@ -36,6 +37,8 @@ function App() {
         <Route path="/posts/public" element={<PublicPosts />} />
         <Route element={<AuthRoute />}>
           <Route path="/dashboard" element={<Dashboard />} />
+          <Route path="/dev/manual-test" element={<ManualTest />} />
+          <Route path="/devtools" element={<Navigate to="/dev/manual-test" replace />} />
           <Route path="/posts/new" element={<CreatePost />} />
           <Route path="/posts/me" element={<MyPosts />} />
           <Route path="/posts/:postId" element={<PostDetail />} />

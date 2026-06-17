@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -81,7 +82,7 @@ func main() {
 	}
 
 	go func() {
-		log.Printf("API listening on %s", cfg.HTTPAddr)
+		log.Printf("API listening on %s kafka_brokers=%s", cfg.HTTPAddr, strings.Join(cfg.Kafka.Brokers, ","))
 		if err := httpServer.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			log.Fatalf("serve HTTP: %v", err)
 		}

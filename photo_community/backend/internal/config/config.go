@@ -66,7 +66,7 @@ func Load() (*Config, error) {
 			DB:       redisDB,
 		},
 		Kafka: KafkaConfig{
-			Brokers: splitCSV(env("KAFKA_BROKERS", "localhost:9092")),
+			Brokers: splitCSV(env("KAFKA_BROKERS", "127.0.0.1:8924")),
 		},
 		JWTSecret: os.Getenv("JWT_SECRET"),
 	}

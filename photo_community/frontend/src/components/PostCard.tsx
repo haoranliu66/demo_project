@@ -29,25 +29,42 @@ export const PostCard = ({ post, actions }: PostCardProps) => {
         <p>{post.description || '暂无描述'}</p>
         <dl className="meta-grid">
           <div>
-            <dt>访问积分</dt>
+            <dt>post_id</dt>
+            <dd>{post.id}</dd>
+          </div>
+          <div>
+            <dt>status</dt>
+            <dd>{post.status}</dd>
+          </div>
+          <div>
+            <dt>req_points</dt>
             <dd>{formatPoints(post.req_points)}</dd>
           </div>
           <div>
-            <dt>地域</dt>
+            <dt>geo_limit_code</dt>
             <dd>{post.geo_limit_code || '不限'}</dd>
           </div>
           <div>
-            <dt>作者</dt>
+            <dt>req_group_id</dt>
+            <dd>{post.req_group_id}</dd>
+          </div>
+          <div>
+            <dt>owner_id</dt>
             <dd>{post.owner_id}</dd>
           </div>
           <div>
-            <dt>创建时间</dt>
+            <dt>created_at</dt>
             <dd>{formatDateTime(post.created_at)}</dd>
           </div>
+          <div>
+            <dt>content_url</dt>
+            <dd>
+              <a href={post.content_url} target="_blank" rel="noreferrer">
+                打开
+              </a>
+            </dd>
+          </div>
         </dl>
-        <a href={post.content_url} target="_blank" rel="noreferrer">
-          原图地址
-        </a>
         {actions}
       </div>
     </article>

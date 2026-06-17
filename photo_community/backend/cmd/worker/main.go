@@ -50,13 +50,13 @@ func main() {
 	defer stop()
 
 	log.Printf(
-		"economy worker started brokers=%s topic=%s group_id=%s",
+		"economy worker started kafka_brokers=%s topic=%s group_id=%s",
 		strings.Join(cfg.Kafka.Brokers, ","),
 		kafkaadapter.EconomyEventsTopic,
 		kafkaadapter.EconomyConsumerGroupID,
 	)
 	log.Printf(
-		"tracking worker started brokers=%s topic=%s group_id=%s",
+		"tracking worker started kafka_brokers=%s topic=%s group_id=%s",
 		strings.Join(cfg.Kafka.Brokers, ","),
 		kafkaadapter.TrackingEventsTopic,
 		kafkaadapter.TrackingConsumerGroupID,
@@ -74,15 +74,16 @@ func main() {
 		errCh <- trackingConsumer.Run(ctx)
 	}()
 
-	select {
-	case err := <-errCh:
-		if err != nil {
-			stop()
-			wg.Wait()
-			log.Fatalf("run worker: %v", err)
+	go func() {
+		for err := range errCh {
+			if err != nil {
+				log.Printf("consumer returned error; worker keeps running until signal: %v", err)
+			}
 		}
-	case <-ctx.Done():
-	}
+	}()
+
+	<-ctx.Done()
 	stop()
 	wg.Wait()
+	close(errCh)
 }

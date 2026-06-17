@@ -9,12 +9,12 @@
 阶段 7：积分经济与 Kafka 异步结算
 阶段 8：埋点、限流、缓存、测试与联调
 
-架构设计中已经确定后端技术栈为 Go + Gin + Redis + MySQL + Kafka + Docker Compose，其中 Redis 主要负责缓存和限流，Kafka 负责高频事件异步化，MySQL 作为核心业务数据的 Source of Truth。
+后端技术栈为 Go + Gin + Redis + MySQL + Kafka + Docker Compose，其中 Redis 主要负责缓存和限流，Kafka 负责高频事件异步化，MySQL 作为核心业务数据的 Source of Truth。
 
 二、阶段 1：项目初始化与基础设施
 1. 初始化 Go 项目
 
-推荐目录结构：
+目录结构：
 
 photo-community-backend/
 ├── cmd/
@@ -76,17 +76,16 @@ REDIS_ADDR=localhost:6379
 REDIS_PASSWORD=
 REDIS_DB=0
 
-KAFKA_BROKERS=localhost:9092
+KAFKA_BROKERS=127.0.0.1:8924
 JWT_SECRET=dev-secret-change-me
 三、阶段 2：数据库建模与 migration
 
-先做核心表，不要一开始就把所有社交功能都做完。
 
 1. 第一批必须建的表
 用户资产表
 user_account
 
-字段建议：
+字段：
 
 id
 username
@@ -99,11 +98,8 @@ updated_at
 
 架构设计中把 user_account 定义为用户核心资产表，既存用户基本信息，也存积分余额。
 
-实际落地时，建议把积分从 DECIMAL(10,2) 调整为：
 
-points_balance BIGINT NOT NULL DEFAULT 0 COMMENT '积分，单位：分'
-
-原因是接口文档已经提醒：Go 的 int64 传给前端时可能超过 JavaScript 安全整数范围，因此后端 JSON 应使用 json:",string" 输出。
+Go 的 int64 传给前端时可能超过 JavaScript 安全整数范围，因此后端 JSON 应使用 json:",string" 输出。
 
 作品资源表
 posts_resource
@@ -167,7 +163,7 @@ CREATE TABLE resource_allowlist (
 
 埋点事件表，可选
 
-如果 Kafka 已接入，埋点可以先不落 MySQL。但开发早期建议加一张表方便调试：
+如果 Kafka 已接入，埋点可以先不落 MySQL。
 
 tracking_events
 event_id
@@ -365,9 +361,9 @@ var (
     ErrDraftMode        = New(40313, "ERR_403_DRAFT_MODE", "资源未发布")
 )
 
-需求文档要求 ABAC 拒绝时不能只返回普通 403，而要返回具体业务错误码，方便前端做充值、加入圈子、地域提示等 UI。
+ ABAC 拒绝时不能只返回普通 403，而要返回具体业务错误码，方便前端做充值、加入圈子、地域提示等 UI。
 
-3. 实现 PolicyEngine
+1. 实现 PolicyEngine
 internal/domain/abac/engine.go
 
 核心规则顺序建议：

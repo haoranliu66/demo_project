@@ -48,7 +48,8 @@ HTTP_ADDR=:8080
 MYSQL_HOST=localhost
 MYSQL_PORT=3307
 REDIS_ADDR=localhost:6379
-KAFKA_BROKERS=localhost:9092
+KAFKA_BROKERS=127.0.0.1:8924
+CORS_ALLOWED_ORIGINS=http://localhost:5173,http://127.0.0.1:5173
 ```
 
 ## Start Mode 1: Local Development
@@ -58,6 +59,7 @@ Use Docker only for middleware, then run API and worker with Go:
 ```powershell
 cd F:\project\demo_project\photo_community\backend
 docker compose up -d mysql redis kafka zookeeper
+docker compose stop api worker
 go run .\cmd\api
 ```
 
@@ -73,6 +75,30 @@ Run smoke test:
 ```powershell
 .\scripts\smoke-api.ps1 -BaseUrl http://localhost:8080
 ```
+
+Do not start the root `photo_community/docker-compose.yml` Kafka/Zookeeper at the same time as `backend/docker-compose.yml`. Use only the backend compose stack for local middleware during this mode.
+
+Kafka diagnostics:
+
+```powershell
+.\scripts\check-kafka.ps1
+```
+
+More details:
+
+```text
+docs/kafka-local-debug.md
+```
+
+Frontend in this mode should use Vite dev proxy:
+
+```text
+frontend/.env.development
+VITE_API_BASE_URL=/api/v1
+```
+
+Vite serves `http://127.0.0.1:5173` and proxies `/api` to `http://localhost:8080`.
+The browser sees same-origin `/api/v1/...` requests during local development.
 
 ## Start Mode 2: Full Docker
 
@@ -114,11 +140,50 @@ Common ports:
 
 - API local Go run: `.env HTTP_ADDR`, currently `8080`
 - API full Docker: host `8081 -> container 8080`
+- Frontend Vite dev server: `5173`
 - MySQL: `3307 -> 3306`
 - Redis: `6379`
-- Kafka host: `9092`
+- Kafka host: `8924`
 - Kafka internal broker: `kafka:29092`
 - Zookeeper: `2181`
+
+## CORS
+
+The backend includes a CORS middleware for browser-based frontend development.
+
+Allowed origins are controlled by:
+
+```text
+CORS_ALLOWED_ORIGINS=http://localhost:5173,http://127.0.0.1:5173
+```
+
+If `CORS_ALLOWED_ORIGINS` is empty, dev defaults allow:
+
+- `http://localhost:5173`
+- `http://127.0.0.1:5173`
+
+Allowed methods:
+
+- `GET`
+- `POST`
+- `PUT`
+- `DELETE`
+- `OPTIONS`
+
+Allowed request headers:
+
+- `Authorization`
+- `Content-Type`
+- `X-Trace-ID`
+- `X-User-Geo`
+- `X-Geo-Code`
+- `X-Device-ID`
+
+Exposed response headers:
+
+- `X-Trace-ID`
+
+`OPTIONS` preflight requests return HTTP `204` before JWT, ABAC, rate limit, or business handlers.
 
 ## Migration
 

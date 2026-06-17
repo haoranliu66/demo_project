@@ -55,7 +55,7 @@ func NewRouter(options ...Option) *gin.Engine {
 	}
 
 	router := gin.New()
-	router.Use(gin.Logger(), gin.Recovery(), middleware.TraceID())
+	router.Use(gin.Logger(), gin.Recovery(), middleware.TraceID(), middleware.CORSFromEnv())
 
 	router.GET("/healthz", func(c *gin.Context) {
 		response.JSON(c, 200, 20000, "ok", gin.H{"status": "ok"})

@@ -3,7 +3,6 @@ package kafka
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"log"
 	"time"
 
@@ -22,6 +21,8 @@ type TrackingEventProcessor interface {
 type TrackingConsumer struct {
 	reader    *kafkago.Reader
 	processor TrackingEventProcessor
+	topic     string
+	groupID   string
 }
 
 func NewTrackingConsumer(cfg config.KafkaConfig, processor TrackingEventProcessor) *TrackingConsumer {
@@ -32,31 +33,56 @@ func NewTrackingConsumer(cfg config.KafkaConfig, processor TrackingEventProcesso
 			MaxWait: time.Second, StartOffset: kafkago.FirstOffset,
 		}),
 		processor: processor,
+		topic:     TrackingEventsTopic,
+		groupID:   TrackingConsumerGroupID,
 	}
 }
 
 func (c *TrackingConsumer) Run(ctx context.Context) error {
+	backoff := time.Duration(0)
 	for {
 		message, err := c.reader.FetchMessage(ctx)
 		if err != nil {
-			if ctx.Err() != nil {
+			if isContextDone(ctx, err) {
 				return nil
 			}
-			return fmt.Errorf("fetch tracking event: %w", err)
-		}
-		var event tracking.TrackingEvent
-		if err := json.Unmarshal(message.Value, &event); err != nil {
-			log.Printf("discard malformed tracking event at offset %d: %v", message.Offset, err)
-			if err := c.reader.CommitMessages(ctx, message); err != nil {
-				return fmt.Errorf("commit malformed tracking event: %w", err)
+			backoff = nextBackoff(backoff)
+			log.Printf("consumer fetch failed topic=%s group=%s err=%v backoff=%s", c.topic, c.groupID, err, backoff)
+			if !sleepBackoff(ctx, backoff) {
+				return nil
 			}
 			continue
 		}
-		if err := c.processor.ProcessTrackingEvent(ctx, event); err != nil {
-			return fmt.Errorf("process tracking event %s: %w", event.EventID, err)
+		backoff = 0
+
+		var event tracking.TrackingEvent
+		if err := json.Unmarshal(message.Value, &event); err != nil {
+			log.Printf("discard malformed tracking event topic=%s group=%s offset=%d err=%v", c.topic, c.groupID, message.Offset, err)
+			if err := c.reader.CommitMessages(ctx, message); err != nil {
+				log.Printf("commit malformed tracking event failed topic=%s group=%s offset=%d err=%v", c.topic, c.groupID, message.Offset, err)
+			}
+			continue
 		}
+
+		if err := c.processor.ProcessTrackingEvent(ctx, event); err != nil {
+			if isContextDone(ctx, err) {
+				return nil
+			}
+			backoff = nextBackoff(backoff)
+			log.Printf("process tracking event failed topic=%s group=%s event_id=%s err=%v backoff=%s", c.topic, c.groupID, event.EventID, err, backoff)
+			if !sleepBackoff(ctx, backoff) {
+				return nil
+			}
+			continue
+		}
+		backoff = 0
+
 		if err := c.reader.CommitMessages(ctx, message); err != nil {
-			return fmt.Errorf("commit tracking event %s: %w", event.EventID, err)
+			if isContextDone(ctx, err) {
+				return nil
+			}
+			log.Printf("commit tracking event failed topic=%s group=%s event_id=%s err=%v", c.topic, c.groupID, event.EventID, err)
+			continue
 		}
 	}
 }
