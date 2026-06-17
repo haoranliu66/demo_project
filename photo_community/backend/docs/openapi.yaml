@@ -8,7 +8,7 @@ info:
     所有接口响应统一包装为 ApiResponse：
     `code`, `msg`, `data`, `trace_id`。
 
-    注意：当前历史接口成功响应多数返回 `code: 0`，tracking/events 返回 `code: 20000`。
+    注意：health、ping 和 tracking/events 返回 `code: 20000`，部分历史业务接口成功响应仍返回 `code: 0`。
     前端联调建议将 HTTP 2xx 且 code 为 0 或 20000 都视为成功。
 servers:
   - url: http://localhost:8080
@@ -44,6 +44,12 @@ paths:
                           status:
                             type: string
                             example: ok
+                      code:
+                        type: integer
+                        example: 20000
+                      msg:
+                        type: string
+                        example: ok
 
   /api/v1/ping:
     get:
@@ -67,6 +73,12 @@ paths:
                           message:
                             type: string
                             example: pong
+                      code:
+                        type: integer
+                        example: 20000
+                      msg:
+                        type: string
+                        example: ok
 
   /api/v1/auth/register:
     post:

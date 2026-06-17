@@ -58,12 +58,12 @@ func NewRouter(options ...Option) *gin.Engine {
 	router.Use(gin.Logger(), gin.Recovery(), middleware.TraceID())
 
 	router.GET("/healthz", func(c *gin.Context) {
-		response.Success(c, gin.H{"status": "ok"})
+		response.JSON(c, 200, 20000, "ok", gin.H{"status": "ok"})
 	})
 
 	v1 := router.Group("/api/v1")
 	v1.GET("/ping", func(c *gin.Context) {
-		response.Success(c, gin.H{"message": "pong"})
+		response.JSON(c, 200, 20000, "ok", gin.H{"message": "pong"})
 	})
 
 	if configured.authHandler != nil && configured.jwtSecret != "" {

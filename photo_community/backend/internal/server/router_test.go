@@ -41,7 +41,7 @@ func TestRouterEndpoints(t *testing.T) {
 			if err := json.Unmarshal(recorder.Body.Bytes(), &body); err != nil {
 				t.Fatalf("decode response: %v", err)
 			}
-			if body.Code != 0 || body.Message != "success" {
+			if body.Code != 20000 || body.Message != "ok" {
 				t.Fatalf("unexpected response: code=%d msg=%q", body.Code, body.Message)
 			}
 			if body.TraceID != traceID {

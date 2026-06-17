@@ -5,7 +5,13 @@
   </component>
   <component name="ChangeListManager">
     <list default="true" id="b2f98e80-237c-4e54-86e4-6342b924603d" name="Changes" comment="">
-      <change beforePath="$PROJECT_DIR$/photo_community/backend.md" beforeDir="false" afterPath="$PROJECT_DIR$/photo_community/backend.md" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/photo_community/backend/README.md" beforeDir="false" afterPath="$PROJECT_DIR$/photo_community/backend/README.md" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/photo_community/backend/docs/openapi.yaml" beforeDir="false" afterPath="$PROJECT_DIR$/photo_community/backend/docs/openapi.yaml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/photo_community/backend/internal/repository/mysql.go" beforeDir="false" afterPath="$PROJECT_DIR$/photo_community/backend/internal/repository/mysql.go" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/photo_community/backend/internal/server/router.go" beforeDir="false" afterPath="$PROJECT_DIR$/photo_community/backend/internal/server/router.go" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/photo_community/backend/internal/server/router_test.go" beforeDir="false" afterPath="$PROJECT_DIR$/photo_community/backend/internal/server/router_test.go" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/photo_community/backend/migrations/migrations.go" beforeDir="false" afterPath="$PROJECT_DIR$/photo_community/backend/migrations/migrations.go" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />

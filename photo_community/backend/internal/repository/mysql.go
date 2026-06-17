@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"log"
 	"time"
 
 	"photo-community-backend/internal/config"
@@ -30,12 +31,29 @@ func NewMySQL(cfg config.MySQLConfig) (*sql.DB, error) {
 	db.SetMaxIdleConns(10)
 	db.SetConnMaxLifetime(5 * time.Minute)
 
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	if err := db.PingContext(ctx); err != nil {
+	if err := pingMySQLWithRetry(db, 30*time.Second); err != nil {
 		db.Close()
 		return nil, fmt.Errorf("ping mysql: %w", err)
 	}
 
 	return db, nil
+}
+
+func pingMySQLWithRetry(db *sql.DB, maxWait time.Duration) error {
+	deadline := time.Now().Add(maxWait)
+	var lastErr error
+	for attempt := 1; ; attempt++ {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		err := db.PingContext(ctx)
+		cancel()
+		if err == nil {
+			return nil
+		}
+		lastErr = err
+		if time.Now().After(deadline) {
+			return lastErr
+		}
+		log.Printf("mysql ping failed attempt=%d: %v; retrying", attempt, err)
+		time.Sleep(time.Second)
+	}
 }

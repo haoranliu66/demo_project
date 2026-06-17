@@ -51,21 +51,73 @@ REDIS_ADDR=localhost:6379
 KAFKA_BROKERS=localhost:9092
 ```
 
-## Docker Compose
+## Start Mode 1: Local Development
 
-From the project directory that contains `docker-compose.yml`:
+Use Docker only for middleware, then run API and worker with Go:
 
 ```powershell
-docker compose up -d
-docker ps
+cd F:\project\demo_project\photo_community\backend
+docker compose up -d mysql redis kafka zookeeper
+go run .\cmd\api
+```
+
+Open another PowerShell window:
+
+```powershell
+cd F:\project\demo_project\photo_community\backend
+go run .\cmd\worker
+```
+
+Run smoke test:
+
+```powershell
+.\scripts\smoke-api.ps1 -BaseUrl http://localhost:8080
+```
+
+## Start Mode 2: Full Docker
+
+Run the complete backend stack in Docker:
+
+```powershell
+cd F:\project\demo_project\photo_community\backend
+docker compose up -d --build
+```
+
+Health check:
+
+```powershell
+Invoke-RestMethod http://localhost:8081/healthz
+```
+
+Run smoke test:
+
+```powershell
+.\scripts\smoke-api.ps1 -BaseUrl http://localhost:8081
+```
+
+View logs:
+
+```powershell
+docker compose logs -f api
+docker compose logs -f worker
+```
+
+Or use helper scripts:
+
+```powershell
+.\scripts\docker-up.ps1
+.\scripts\logs.ps1
+.\scripts\docker-down.ps1
 ```
 
 Common ports:
 
-- API: `.env HTTP_ADDR`, currently `8080`; some frontend environments may use `8081`
+- API local Go run: `.env HTTP_ADDR`, currently `8080`
+- API full Docker: host `8081 -> container 8080`
 - MySQL: `3307 -> 3306`
 - Redis: `6379`
-- Kafka: `9092`
+- Kafka host: `9092`
+- Kafka internal broker: `kafka:29092`
 - Zookeeper: `2181`
 
 ## Migration
@@ -79,25 +131,21 @@ go run .\cmd\worker
 
 There is also a migrate command entry under `cmd/migrate` if manual migration is needed.
 
-## Start API
+## Docker Image
 
 ```powershell
 cd F:\project\demo_project\photo_community\backend
-go run .\cmd\api
+docker build .
 ```
 
-Health check:
+The multi-stage Dockerfile builds two binaries:
 
-```powershell
-Invoke-RestMethod http://localhost:8080/healthz
-```
+- `/app/api`
+- `/app/worker`
 
-## Start Worker
+Default `CMD` runs `/app/api`; docker-compose overrides `command` for API and worker separately.
 
-```powershell
-cd F:\project\demo_project\photo_community\backend
-go run .\cmd\worker
-```
+`.env` is excluded by `.dockerignore` and is not copied into the image.
 
 The worker consumes:
 
@@ -173,7 +221,7 @@ All responses use:
 }
 ```
 
-Current historical success code is mostly `0`; `tracking/events` returns `20000`. Frontend should treat HTTP 2xx plus `code` `0` or `20000` as success.
+Health and tracking endpoints return `20000`; older business success responses may still return `0`. Frontend should treat HTTP 2xx plus `code` `0` or `20000` as success.
 
 All int64 IDs and points fields are serialized as strings.
 
